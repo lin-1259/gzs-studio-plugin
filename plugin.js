@@ -18,7 +18,7 @@ export const meta = {
     en: "Image generation and editing through the GZS studio task API",
     zh: "通过驱动工作室任务接口做文生图与图生图",
   },
-  version: "1.0.0",
+  version: "1.0.1",
   author: { name: "flyreq", url: "https://github.com/lin-1259" },
   baseUrl: "https://gzs.qudongapi.top",
   auth: "api_key",
@@ -268,9 +268,20 @@ export function parseTaskResult(ctx, body) {
   return {
     status,
     progress: trimmed(payload.progress) || undefined,
-    reason: trimmed(payload.fail_reason) || undefined,
+    reason: failureReason(payload.fail_reason),
     state,
   };
+}
+
+// The studio marks a task FAILURE when its own AI upscaling step rejects the
+// generated output ("Image AI upscaling failed; generated output was not
+// accepted"). Those tasks are not billed and the same request usually passes on
+// the next attempt, so the reason carries a stable code a client can retry on.
+function failureReason(value) {
+  const reason = trimmed(value);
+  if (!reason) return undefined;
+  if (/upscal|not accepted/i.test(reason)) return "[upscale_rejected] " + reason;
+  return reason;
 }
 
 function taskData(task) {

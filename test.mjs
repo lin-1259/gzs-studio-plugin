@@ -164,6 +164,13 @@ check("failure status is reported with its reason", () => {
   assertEqual(failed.reason, "moderation blocked");
 });
 
+check("upscaling rejections carry a retryable code", () => {
+  const failed = parseTaskResult({ ...ctx, taskId: "t", state: { phase: "status" } },
+    { status: "FAILURE", fail_reason: "Image AI upscaling failed; generated output was not accepted" });
+  assertEqual(failed.status, "FAILURE");
+  assert(failed.reason.startsWith("[upscale_rejected] "), "reason must carry the retryable code");
+});
+
 check("unknown status stays UNKNOWN", () => {
   const unknown = parseTaskResult({ ...ctx, taskId: "t", state: { phase: "status" } }, { status: "WAT" });
   assertEqual(unknown.status, "UNKNOWN");
