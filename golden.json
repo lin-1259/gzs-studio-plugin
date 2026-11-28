@@ -1,0 +1,71 @@
+{
+  "cases": [
+    {
+      "name": "text-to-image becomes a studio submit",
+      "hook": "buildSubmitRequest",
+      "args": [
+        {
+          "baseUrl": "https://gzs.qudongapi.top",
+          "authHeader": "Bearer sk-test",
+          "model": "gpt-image-2.6",
+          "upstreamModel": "gpt-image-2.6",
+          "requestBody": { "prompt": "a cat by a window", "size": "1024x1024", "output_format": "png" }
+        }
+      ],
+      "expected": {
+        "url": "https://gzs.qudongapi.top/v1/studio/images",
+        "method": "POST",
+        "headers": {
+          "Authorization": "Bearer sk-test",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "model": "gpt-image-2.6",
+          "prompt": "a cat by a window",
+          "n": 1,
+          "size": "1024x1024",
+          "output_format": "png"
+        }
+      }
+    },
+    {
+      "name": "a missing prompt is rejected",
+      "hook": "buildSubmitRequest",
+      "args": [{ "baseUrl": "https://gzs.qudongapi.top", "authHeader": "Bearer sk-test", "requestBody": {} }],
+      "expectedError": "prompt is required"
+    },
+    {
+      "name": "the upstream task id is preserved",
+      "hook": "parseSubmitResponse",
+      "args": [
+        {},
+        { "statusCode": 202, "headers": {}, "body": { "task_id": "task_abc", "status": "SUCCESS" } }
+      ],
+      "expected": {
+        "taskId": "task_abc",
+        "taskData": { "status": "SUCCESS", "platform": "" },
+        "state": { "phase": "status" }
+      }
+    },
+    {
+      "name": "success triggers one artifact poll",
+      "hook": "parseTaskResult",
+      "args": [
+        { "taskId": "task_abc", "state": { "phase": "status" } },
+        { "status": "SUCCESS", "progress": "100%" },
+        { "status": 200, "headers": {} }
+      ],
+      "expected": { "status": "IN_PROGRESS", "progress": "100%", "state": { "phase": "artifacts" } }
+    },
+    {
+      "name": "an unknown status never counts as in progress",
+      "hook": "parseTaskResult",
+      "args": [
+        { "taskId": "task_abc", "state": { "phase": "status" } },
+        { "status": "WAT" },
+        { "status": 200, "headers": {} }
+      ],
+      "expected": { "status": "UNKNOWN", "state": { "phase": "status" } }
+    }
+  ]
+}
